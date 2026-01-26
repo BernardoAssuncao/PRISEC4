@@ -188,62 +188,82 @@ class CombinationHistory:
 class AlgorithmPool:
     """Define algoritmos disponíveis por nível"""
 
-    METHOD_ALGORITHM_LIMITS = {
-        'Guest': {'min': 2, 'max': 2},
-        'Basic': {'min': 3, 'max': 3},
-        'Advanced': {'min': 4, 'max': 4},
-        'Admin': {'min': 5, 'max': 5}
+    LEVEL_ALGORITHM_LIMITS = {
+        1: {'min': 2, 'max': 2},
+        2: {'min': 3, 'max': 3},
+        3: {'min': 4, 'max': 4},
+        4: {'min': 5, 'max': 5}
     }
 
-    ALGORITHMS_BY_LEVEL = {
-        (1, 'Guest'): ['AES-256-GCM', 'RSA', 'ChaCha20', 'ECC'],
-        (1, 'Basic'): ['AES-128-CCM', 'ChaCha20', 'ECC', 'AES-256-GCM', 'RSA'],
-        (1, 'Advanced'): ['ChaCha20', 'AES-256-GCM', 'AES-128-CCM', 'RSA', 'ECC'],
-        (1, 'Admin'): ['AES-256-GCM', 'ChaCha20', 'ECC', 'AES-128-CCM', 'RSA'],
+    # Pool genérica de algoritmos (12 algoritmos)
+    GENERIC_ALGORITHM_POOL = [
+        'AES-256-GCM',
+        'ChaCha20',
+        'AES-128-CCM',
+        'AES-192-CCM',
+        'AES-256-CCM',
+        'ChaCha20-Poly1305',
+        'XChaCha20',
+        'AES-128-CTR',
+        'AES-256-SIV',
+        'AES-192-CTR',
+        'AES-256-CTR',
+        'Blowfish'
+    ]
 
-        (2, 'Guest'): ['AES-128-CCM', 'ChaCha20', 'AES-192-CCM'],
-        (2, 'Basic'): ['AES-256-CCM', 'ChaCha20-Poly1305', 'AES-128-CCM', 'AES-192-CCM', 'XChaCha20'],
-        (2, 'Advanced'): ['AES-128-CCM', 'AES-256-CCM', 'ChaCha20', 'XChaCha20', 'AES-192-CCM'],
-        (2, 'Admin'): ['AES-256-CCM', 'AES-128-CCM', 'ChaCha20', 'AES-192-CCM', 'XChaCha20', 'ChaCha20-Poly1305'],
-
-        (3, 'Guest'): ['AES-128-CTR', 'ChaCha20','AES-256-SIV'],
-        (3, 'Basic'): ['AES-128-CTR', 'ChaCha20', 'AES-192-CTR', 'Blowfish','AES-256-SIV'],
-        (3, 'Advanced'): ['AES-256-CTR', 'ChaCha20', 'AES-128-CTR', 'Blowfish', 'AES-192-CTR','AES-256-SIV'],
-        (3, 'Admin'): ['AES-256-CTR', 'ChaCha20', 'AES-128-CTR', 'Blowfish', 'ECC','AES-256-SIV'],
-
-        (4, 'Guest'): ['Blowfish', 'AES-128-CTR','AES-256-SIV'],
-        (4, 'Basic'): ['AES-192-CTR', 'ChaCha20', 'AES-128-CTR', 'HMAC-SHA512','AES-256-SIV'],
-        (4, 'Advanced'): ['AES-192-CTR', 'AES-256-CTR', 'ChaCha20', 'HMAC-SHA512', 'Blowfish','AES-256-SIV'],
-        (4, 'Admin'): ['AES-192-CTR', 'AES-256-CTR', 'ChaCha20', 'HMAC-SHA512', 'ECC', 'AES-128-CTR', 'Blowfish'],
+    # Camadas extras de segurança por método
+    METHOD_ADDITIONAL_ALGORITHMS = {
+        'Guest': [],
+        'Basic': ['ECC'],
+        'Advanced': ['ECC', 'RSA'],
+        'Admin': ['ECC', 'RSA', 'HMAC-SHA512']
     }
 
     @staticmethod
     def get_algorithms(level, method):
-        """Obtém lista de algoritmos disponíveis"""
-        return AlgorithmPool.ALGORITHMS_BY_LEVEL.get((level, method), [])
+        """
+        Obtém lista de algoritmos disponíveis.
+        Combina a pool genérica com camadas extras de segurança do método.
+        """
+        # Pool base é a lista genérica
+        base_algorithms = list(AlgorithmPool.GENERIC_ALGORITHM_POOL)
+        
+        # Adicionar camadas extras do método
+        extra_algorithms = AlgorithmPool.METHOD_ADDITIONAL_ALGORITHMS.get(method, [])
+        
+        # Combinar (base + extras)
+        return base_algorithms + extra_algorithms
 
     @staticmethod
     def select_random_combination(level, method, combination_history=None, max_retries=None):
         """
         Seleciona ALEATORIAMENTE uma combinação de algoritmos com controle de repetição.
         
+        Estratégia:
+        1. Seleciona N algoritmos aleatórios da pool genérica (baseado no level)
+        2. Adiciona as camadas extras de segurança do método (Guest/Basic/Advanced/Admin)
+        
         Args:
-            level: Security level (1-4)
-            method: Access method (Guest/Basic/Advanced/Admin)
+            level: Security level (1-4) - determina quantidade de algoritmos
+            method: Access method (Guest/Basic/Advanced/Admin) - adiciona camadas extras
             combination_history: CombinationHistory instance (optional)
             max_retries: Maximum number of retries to find a unique combination (auto-calculated if None)
             
         Returns:
             Dictionary with combination details, or None if no combination available
         """
-        available_algorithms = AlgorithmPool.get_algorithms(level, method)
+        # Obter pool base (apenas algoritmos genéricos, sem extras)
+        base_algorithms = list(AlgorithmPool.GENERIC_ALGORITHM_POOL)
+        
+        # Obter camadas extras do método
+        extra_algorithms = AlgorithmPool.METHOD_ADDITIONAL_ALGORITHMS.get(method, [])
 
-        if not available_algorithms:
+        if not base_algorithms:
             return None
 
-        limits = AlgorithmPool.METHOD_ALGORITHM_LIMITS[method]
+        limits = AlgorithmPool.LEVEL_ALGORITHM_LIMITS[level]
         num_algorithms = random.randint(limits['min'], limits['max'])
-        num_algorithms = min(num_algorithms, len(available_algorithms))
+        num_algorithms = min(num_algorithms, len(base_algorithms))
 
         # Auto-calculate max_retries based on total possible combinations (P(n,k))
         # This ensures we always have enough attempts to find an unused combination
@@ -252,7 +272,7 @@ class AlgorithmPool:
             # For combinations with replacement: use factorial-based calculation
             # or conservatively use a large number to avoid early warnings
             import math
-            n = len(available_algorithms)
+            n = len(base_algorithms)
             k = num_algorithms
             # Calculate P(n,k) = n!/(n-k)!
             max_retries = max(10, math.factorial(n) // math.factorial(n - k) if n >= k else 1)
@@ -263,7 +283,8 @@ class AlgorithmPool:
         
         if combination_history is not None:
             for attempt in range(max_retries):
-                candidate = random.sample(available_algorithms, num_algorithms)
+                # Selecionar N algoritmos aleatórios da pool genérica
+                candidate = random.sample(base_algorithms, num_algorithms)
                 
                 # Check if this combination is NOT in recent history
                 if not combination_history.is_combination_used_recently(level, method, candidate):
@@ -276,12 +297,15 @@ class AlgorithmPool:
                 warning_issued = True
         else:
             # No history tracking - just select randomly
-            selected_algos = random.sample(available_algorithms, num_algorithms)
+            selected_algos = random.sample(base_algorithms, num_algorithms)
+        
+        # ADICIONAR camadas extras de segurança do método
+        final_algorithms = selected_algos + extra_algorithms
 
         combination = {
-            'combination': ' + '.join(selected_algos),
-            'algorithms': selected_algos,
-            'num_algorithms': len(selected_algos),
+            'combination': ' + '.join(final_algorithms),
+            'algorithms': final_algorithms,
+            'num_algorithms': len(final_algorithms),
             'warning_issued': warning_issued
         }
 
@@ -796,10 +820,6 @@ class HybridProcessor:
             print("Erro ao selecionar combinação!")
             return None
         
-        # Issue warning if all unique combinations have been exhausted
-        #if combination.get('warning_issued', False):
-        #    print("\nWARNING: All unique combinations for this level and method have been exhausted.")
-        #    print("   A previously used combination is being reused.\n")
 
         algorithms = combination['algorithms']
 
@@ -933,11 +953,11 @@ def select_level():
 
 
 def select_method():
-    print("\nMÉTODOS DE ACESSO:")
-    print(" 1. Guest (exatamente 2 algoritmos)")
-    print(" 2. Basic (exatamente 3 algoritmos)")
-    print(" 3. Advanced (exatamente 4 algoritmos)")
-    print(" 4. Admin (exatamente 5 algoritmos)")
+    print("\nMÉTODOS DE ACESSO (Camadas Extra de Segurança):")
+    print(" 1. Guest - Seleção aleatória apenas")
+    print(" 2. Basic - Seleção aleatória + ECC")
+    print(" 3. Advanced - Seleção aleatória + ECC + RSA")
+    print(" 4. Admin - Seleção aleatória + ECC + RSA + HMAC")
 
     methods = ['Guest', 'Basic', 'Advanced', 'Admin']
 

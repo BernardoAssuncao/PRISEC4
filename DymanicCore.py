@@ -181,17 +181,14 @@ class AlgorithmPool:
     @staticmethod
     def select_random_combination(level, method, seed, combination_history=None, max_retries=None):
 
-        # Obter pool base (apenas algoritmos genéricos, sem extras)
         base_algorithms = list(AlgorithmPool.GENERIC_ALGORITHM_POOL)
         
-        # Obter camadas extras do método
         extra_algorithms = AlgorithmPool.METHOD_ADDITIONAL_ALGORITHMS.get(method, [])
 
         if not base_algorithms:
             return None
 
         limits = AlgorithmPool.LEVEL_ALGORITHM_LIMITS[level]
-        # Use seed-based PRNG for deterministic and cryptographically derived randomness
         prng = SeedPRNG(seed)
         range_size = limits['max'] - limits['min'] + 1
         num_algorithms = prng.randbelow(range_size) + limits['min']
@@ -204,28 +201,22 @@ class AlgorithmPool:
             k = num_algorithms
             max_retries = max(10, math.factorial(n) // math.factorial(n - k) if n >= k else 1)
 
-        # Attempt to find a unique combination (not in recent history)
         selected_algos = None
         warning_issued = False
         
         if combination_history is not None:
             for attempt in range(max_retries):
-                # Selecionar N algoritmos usando SeedPRNG
                 candidate = prng.sample(base_algorithms, num_algorithms)
-                # Check if this combination is NOT in recent history
                 if not combination_history.is_combination_used_recently(level, method, candidate):
                     selected_algos = candidate
                     break
             
-            # If all retries failed, use the last candidate and issue warning
             if selected_algos is None:
-                selected_algos = candidate  # Use the last attempt
+                selected_algos = candidate  
                 warning_issued = True
         else:
-            # No history tracking - select deterministically from seed
             selected_algos = prng.sample(base_algorithms, num_algorithms)
         
-        # ADICIONAR camadas extras de segurança do método
         final_algorithms = selected_algos + extra_algorithms
 
         combination = {
@@ -445,19 +436,16 @@ class RealEncryptor:
         return plaintext, elapsed
 
 
-    # ========== RSA (KEY WRAPPING) ==========
+    # ========== RSA ==========
 
     def rsa_encrypt_data(self, data):
         """RSA com KEY WRAPPING - Always use hybrid RSA + AES"""
-        # Para dados: usar hybrid RSA + AES
-        # Gerar chave simétrica
+
         sym_key = get_random_bytes(32)
-        # Encriptar dados com AES-GCM
         cipher = AES.new(sym_key, AES.MODE_GCM)
         nonce = cipher.nonce
         ciphertext_data, tag = cipher.encrypt_and_digest(data)
 
-        # Encriptar chave simétrica com RSA
         wrapped_key, wrap_time = rsa_encrypt(sym_key)
 
         return {
@@ -474,13 +462,10 @@ class RealEncryptor:
         start = time.perf_counter()
 
         if 'is_hybrid' in encrypted_data and encrypted_data['is_hybrid']:
-            # Desencriptar chave simétrica com RSA
             sym_key, unwrap_time = rsa_decrypt(encrypted_data['wrapped_key'])
-            # Desencriptar dados com AES-GCM
             cipher = AES.new(sym_key, AES.MODE_GCM, nonce=encrypted_data['nonce'])
             plaintext = cipher.decrypt_and_verify(encrypted_data['ciphertext'], encrypted_data['tag'])
         else:
-            # Desencriptação direta
             plaintext, _ = rsa_decrypt(encrypted_data['ciphertext'])
 
         elapsed = (time.perf_counter() - start) * 1000
@@ -577,7 +562,6 @@ class RealEncryptor:
                 result = self.chacha20_poly1305_encrypt(data, key)
             elif algorithm == 'XChaCha20':
                 result = self.xchacha20_encrypt(data, key)
-            # ...existing code...
             elif algorithm == 'RSA':
                 result = self.rsa_encrypt_data(data)
             elif algorithm == 'ECC':
@@ -643,7 +627,6 @@ class RealEncryptor:
                 plaintext, dec_time = self.xchacha20_decrypt(
                     encrypted_data['ciphertext'], key,
                     encrypted_data['nonce'])
-            # ...existing code...
             elif algorithm == 'RSA':
                 plaintext, dec_time = self.rsa_decrypt_data(encrypted_data)
             elif algorithm == 'ECC':
@@ -694,17 +677,14 @@ class HybridProcessor:
 
         print(f"Configuração: Level {level}, Method {method}\n")
 
-        # [1] Obter algoritmos
         available_algorithms = AlgorithmPool.get_algorithms(level, method)
 
         if not available_algorithms:
             print(f"Nenhum algoritmo disponível para Level {level}, Method {method}")
             return None
 
-        # [2] Gerar seed
         seed, timestamp, nonce, master_key = self.seed_gen.generate_seed()
 
-        # [3] Selecionar combinação aleatória com controle de repetição
         combination = AlgorithmPool.select_random_combination(
             level, method, seed,
             combination_history=self.combination_history
@@ -717,14 +697,12 @@ class HybridProcessor:
 
         algorithms = combination['algorithms']
 
-        # [4] Encriptação
 
         current_data = plaintext
         encryption_times = []
         encryption_metadata = []
 
         for algo in algorithms:
-            # AES-256-SIV requer 64 bytes, os demais 32
             key_size = 64 if algo == 'AES-256-SIV' else 32
             key = self.encryptor.derive_key(seed, algo, key_size)
             result = self.encryptor.apply_real_encryption(algo, current_data, key, seed)
@@ -752,7 +730,6 @@ class HybridProcessor:
         total_time_encrypt = sum(encryption_times)
         final_ciphertext = current_data
 
-        # [5] Decriptação (reverso)
 
         current_data = final_ciphertext
         decryption_times = []
@@ -795,7 +772,6 @@ class HybridProcessor:
         print(f"Integridade: {' VÁLIDA' if is_valid else ' INVÁLIDA'}")
         print("="*70 + "\n")
 
-        # Track this combination in history for future iterations
         if self.combination_history is not None:
             self.combination_history.add_combination(level, method, algorithms)
 
@@ -881,7 +857,6 @@ def get_packet_size():
 def main():
     print_header()
 
-    # Initialize combination history tracker to prevent repetition within last 3 runs
     combination_history = CombinationHistory(max_history=3)
 
     while True:
@@ -895,7 +870,6 @@ def main():
 
         test_packet = get_random_bytes(packet_size)
 
-        # Pass the combination_history to the processor
         processor = HybridProcessor(combination_history=combination_history)
         result = processor.process_encryption_decryption(level, method, test_packet)
 

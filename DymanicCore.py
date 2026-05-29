@@ -18,11 +18,7 @@ from datetime import datetime
 import base64
 import os
 
-# ============================================================================
-
 # 1. SEED GERADOR CRIPTOGRÁFICO
-
-# ============================================================================
 
 class DynamicSeedGenerator:
     @staticmethod
@@ -38,9 +34,8 @@ class DynamicSeedGenerator:
         return seed, timestamp, nonce, master_key
 
 
-# ============================================================================
 # PRNG
-# ============================================================================
+
 class SeedPRNG:
     def __init__(self, seed):
         self.seed = bytes(seed)
@@ -100,9 +95,7 @@ def rsa_decrypt(ciphertext):
     return plaintext, end - start
 
 
-# ============================================================================
 # 2. HISTÓRICO DE COMBINAÇÕES
-# ============================================================================
 
 class CombinationHistory:
     def __init__(self, max_history=3):
@@ -133,12 +126,9 @@ class CombinationHistory:
         self.history = {}
 
 
-# ============================================================================
 # 3. DEFINIÇÃO DE ALGORITMOS
-# ============================================================================
 
 class AlgorithmPool:
-    """Define algoritmos disponíveis por nível"""
 
     LEVEL_ALGORITHM_LIMITS = {
         1: {'min': 2, 'max': 2},
@@ -229,24 +219,20 @@ class AlgorithmPool:
         return combination
 
 
-# ============================================================================
 # 3. ENCRIPTAÇÃO 
-# ============================================================================
 
 class RealEncryptor:
-    """Implementa encriptação REAL e DECRIPTAÇÃO com 14 algoritmos"""
 
     def __init__(self, master_key=None):
         self.master_key = master_key or get_random_bytes(32)
         self.metadata = {}
 
     def derive_key(self, seed, algo_name, key_size=32):
-        """Deriva chave usando HKDF-SHA256"""
         salt = algo_name.encode() if isinstance(algo_name, str) else algo_name
         key = PyCryptoHKDF(seed, key_size, salt, hashmod=SHA256)
         return key
 
-    # ========== AES-SIV-256 ==========
+    # AES-SIV-256 
     def aes_siv_encrypt(self, data, key):
         if len(key) != 64:
             raise ValueError("AES-256-SIV requires 64-byte key")
@@ -277,10 +263,9 @@ class RealEncryptor:
             print(f"AES-SIV Verify falhou: {str(e)}")
             return None, 0
 
-    # ========== AES CTR ==========
+    # AES CTR 
 
     def aes_ctr_encrypt(self, data, key, key_size):
-        """AES em modo CTR"""
         if key_size == 16:
             cipher = AES.new(key[:16], AES.MODE_CTR)
         elif key_size == 24:
@@ -296,7 +281,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'time_ms': elapsed}
 
     def aes_ctr_decrypt(self, ciphertext, key, nonce, key_size):
-        """Desencripta AES CTR"""
         if key_size == 16:
             cipher = AES.new(key[:16], AES.MODE_CTR, nonce=nonce)
         elif key_size == 24:
@@ -310,10 +294,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== AES CCM ==========
+    # AES CCM 
 
     def aes_ccm_encrypt(self, data, key, key_size):
-        """AES em modo CCM"""
         if key_size == 16:
             cipher = AES.new(key[:16], AES.MODE_CCM)
         elif key_size == 24:
@@ -329,7 +312,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'tag': tag, 'time_ms': elapsed}
 
     def aes_ccm_decrypt(self, ciphertext, key, nonce, tag, key_size):
-        """Desencripta AES CCM"""
         if key_size == 16:
             cipher = AES.new(key[:16], AES.MODE_CCM, nonce=nonce)
         elif key_size == 24:
@@ -343,10 +325,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== AES GCM ==========
+    # AES GCM 
 
     def aes_gcm_encrypt(self, data, key):
-        """AES em modo GCM"""
         cipher = AES.new(key[:32], AES.MODE_GCM)
         nonce = cipher.nonce
 
@@ -357,7 +338,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'tag': tag, 'time_ms': elapsed}
 
     def aes_gcm_decrypt(self, ciphertext, key, nonce, tag):
-        """Desencripta AES GCM"""
         cipher = AES.new(key[:32], AES.MODE_GCM, nonce=nonce)
 
         start = time.perf_counter()
@@ -366,10 +346,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== ChaCha20 ==========
+    # ChaCha20 
 
     def chacha20_encrypt(self, data, key):
-        """ChaCha20"""
         nonce = get_random_bytes(8)
         cipher = ChaCha20.new(key=key[:32], nonce=nonce)
 
@@ -380,7 +359,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'time_ms': elapsed}
 
     def chacha20_decrypt(self, ciphertext, key, nonce):
-        """Desencripta ChaCha20"""
         cipher = ChaCha20.new(key=key[:32], nonce=nonce)
 
         start = time.perf_counter()
@@ -389,10 +367,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== ChaCha20-Poly1305 ==========
+    # ChaCha20-Poly1305 
 
     def chacha20_poly1305_encrypt(self, data, key):
-        """ChaCha20-Poly1305"""
         cipher = ChaCha20_Poly1305.new(key=key[:32])
         nonce = cipher.nonce
 
@@ -403,7 +380,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'tag': tag, 'time_ms': elapsed}
 
     def chacha20_poly1305_decrypt(self, ciphertext, key, nonce, tag):
-        """Desencripta ChaCha20-Poly1305"""
         cipher = ChaCha20_Poly1305.new(key=key[:32], nonce=nonce)
 
         start = time.perf_counter()
@@ -412,10 +388,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== XChaCha20 ==========
+    # XChaCha20 
 
     def xchacha20_encrypt(self, data, key):
-        """XChaCha20"""
         cipher = ChaCha20.new(key=key[:32])
         nonce = cipher.nonce
 
@@ -426,7 +401,6 @@ class RealEncryptor:
         return {'ciphertext': ciphertext, 'nonce': nonce, 'time_ms': elapsed}
 
     def xchacha20_decrypt(self, ciphertext, key, nonce):
-        """Desencripta XChaCha20"""
         cipher = ChaCha20.new(key=key[:32], nonce=nonce)
 
         start = time.perf_counter()
@@ -436,11 +410,9 @@ class RealEncryptor:
         return plaintext, elapsed
 
 
-    # ========== RSA ==========
+    # RSA 
 
     def rsa_encrypt_data(self, data):
-        """RSA com KEY WRAPPING - Always use hybrid RSA + AES"""
-
         sym_key = get_random_bytes(32)
         cipher = AES.new(sym_key, AES.MODE_GCM)
         nonce = cipher.nonce
@@ -458,7 +430,6 @@ class RealEncryptor:
         }
 
     def rsa_decrypt_data(self, encrypted_data):
-        """RSA Decryption"""
         start = time.perf_counter()
 
         if 'is_hybrid' in encrypted_data and encrypted_data['is_hybrid']:
@@ -471,10 +442,9 @@ class RealEncryptor:
         elapsed = (time.perf_counter() - start) * 1000
         return plaintext, elapsed
 
-    # ========== ECC ==========
+    # ECC 
 
     def ecc_encrypt(self, data):
-        """ECC (SECP256R1) com ECDH"""
         sender_private_key = ec.generate_private_key(ec.SECP256R1(), default_backend())
         sender_public_key = sender_private_key.public_key()
 
@@ -501,7 +471,6 @@ class RealEncryptor:
         }
 
     def ecc_decrypt(self, ciphertext, nonce, tag, sender_private_key, receiver_private_key):
-        """Desencripta ECC"""
         sender_public_key = sender_private_key.public_key()
         shared_secret = receiver_private_key.exchange(ec.ECDH(), sender_public_key)
         derived_key = shared_secret[:32]
@@ -514,10 +483,9 @@ class RealEncryptor:
 
         return plaintext, elapsed
 
-    # ========== HMAC ==========
+    # HMAC 
 
     def hmac_sha512(self, key, data):
-        """HMAC-SHA512"""
         hmac_obj = HMAC.new(key[:32], data, SHA512)
 
         start = time.perf_counter()
@@ -527,7 +495,6 @@ class RealEncryptor:
         return hmac_result, elapsed
 
     def hmac_sha512_verify(self, key, data, hmac_expected):
-        """Verifica HMAC-SHA512"""
         hmac_obj = HMAC.new(key[:32], data, SHA512)
 
         start = time.perf_counter()
@@ -537,10 +504,9 @@ class RealEncryptor:
         is_valid = hmac_calculated == hmac_expected
         return is_valid, elapsed
 
-    # ========== ORQUESTRAÇÃO ==========
+    # ORQUESTRAÇÃO
 
     def apply_real_encryption(self, algorithm, data, key, seed):
-        """Aplica encriptação REAL"""
         try:
             if algorithm == 'AES-128-CTR':
                 result = self.aes_ctr_encrypt(data, key, 16)
@@ -585,7 +551,6 @@ class RealEncryptor:
             return None
 
     def apply_real_decryption(self, algorithm, encrypted_data, key, metadata):
-        """Aplica decriptação REAL"""
         try:
             if algorithm == 'AES-128-CTR':
                 plaintext, dec_time = self.aes_ctr_decrypt(
@@ -656,20 +621,20 @@ class RealEncryptor:
             return None, 0
 
 
-# ============================================================================
 # 4. PROCESSADOR HÍBRIDO
-# ============================================================================
 
 class HybridProcessor:
-    """Processador híbrido - orquestra encriptação e decriptação"""
 
     def __init__(self, master_key=None, combination_history=None):
         self.encryptor = RealEncryptor(master_key)
         self.seed_gen = DynamicSeedGenerator()
         self.combination_history = combination_history
 
+
+    def _fmt_ms(self, ms):
+        return f"{ms:8.2f} ms"
+
     def process_encryption_decryption(self, level, method, plaintext):
-        """Pipeline SIMPLIFICADO com controle de repetição de combinações"""
 
         print("\n" + "="*70)
         print(" DYNAMIC ENCRYPTION")
@@ -678,114 +643,133 @@ class HybridProcessor:
         print(f"Configuração: Level {level}, Method {method}\n")
 
         available_algorithms = AlgorithmPool.get_algorithms(level, method)
-
         if not available_algorithms:
             print(f"Nenhum algoritmo disponível para Level {level}, Method {method}")
             return None
 
+        t0 = time.perf_counter()
         seed, timestamp, nonce, master_key = self.seed_gen.generate_seed()
+        t1 = time.perf_counter()
+        seed_generation_time_ms = (t1 - t0) * 1000
 
+        t2 = time.perf_counter()
         combination = AlgorithmPool.select_random_combination(
             level, method, seed,
             combination_history=self.combination_history
         )
+        t3 = time.perf_counter()
+        dynamic_selection_time_ms = (t3 - t2) * 1000
 
         if not combination:
             print("Erro ao selecionar combinação!")
             return None
-        
-
         algorithms = combination['algorithms']
-
 
         current_data = plaintext
         encryption_times = []
         encryption_metadata = []
-
         for algo in algorithms:
             key_size = 64 if algo == 'AES-256-SIV' else 32
             key = self.encryptor.derive_key(seed, algo, key_size)
             result = self.encryptor.apply_real_encryption(algo, current_data, key, seed)
-
             if result is None:
                 print(f" {algo:<25} | ERRO")
                 return None
-
             if algo == 'HMAC-SHA512':
                 pass
             elif 'ciphertext' in result:
                 current_data = result['ciphertext']
             else:
                 current_data = current_data
-
             encryption_times.append(result['time_ms'])
             encryption_metadata.append({
                 'algorithm': algo,
                 'metadata': result,
                 'key': key
             })
-
             print(f" {algo:<25} | Tempo: {result['time_ms']:7.2f} ms")
-
-        total_time_encrypt = sum(encryption_times)
+        encryption_pipeline_time_ms = sum(encryption_times)
         final_ciphertext = current_data
-
 
         current_data = final_ciphertext
         decryption_times = []
-
         for i in range(len(algorithms) - 1, -1, -1):
             algo = algorithms[i]
             meta_info = encryption_metadata[i]
-
             plaintext_step, dec_time = self.encryptor.apply_real_decryption(
                 algo, meta_info['metadata'], meta_info['key'],
                 {'current_data': current_data}
             )
-
             if plaintext_step is None:
                 print(f" {algo:<25} | ERRO")
                 return None
-
             current_data = plaintext_step
             decryption_times.append(dec_time)
-
             print(f"  {algo:<25} | Tempo: {dec_time:7.2f} ms")
-
-        total_time_decrypt = sum(decryption_times)
+        decryption_pipeline_time_ms = sum(decryption_times)
         decrypted_plaintext = current_data
 
-        # Validação
+        if self.combination_history is not None:
+            t4 = time.perf_counter()
+            self.combination_history.add_combination(level, method, algorithms)
+            t5 = time.perf_counter()
+            history_update_time_ms = (t5 - t4) * 1000
+        else:
+            history_update_time_ms = 0.0
+
+        framework_overhead_ms = seed_generation_time_ms + dynamic_selection_time_ms + history_update_time_ms
+        crypto_pipeline_time_ms = encryption_pipeline_time_ms + decryption_pipeline_time_ms
+        total_execution_time_ms = framework_overhead_ms + crypto_pipeline_time_ms
+        total_time_ms = total_execution_time_ms
+
+        crypto_throughput_mbps = (len(plaintext) / (crypto_pipeline_time_ms / 1000) / 1024 / 1024) if crypto_pipeline_time_ms > 0 else 0
+        effective_throughput_mbps = (len(plaintext) / (total_execution_time_ms / 1000) / 1024 / 1024) if total_execution_time_ms > 0 else 0
+
+        overhead_ratio_percent = (framework_overhead_ms / total_execution_time_ms * 100) if total_execution_time_ms > 0 else 0.0
+
         is_valid = decrypted_plaintext == plaintext
 
-        total_time = total_time_encrypt + total_time_decrypt
-        throughput = (len(plaintext) / (total_time / 1000) / 1024 / 1024) if total_time > 0 else 0
-
-        # Resultados
         print("\n" + "="*70)
         print(f"Tamanho Original: {len(plaintext):,} bytes")
-        print(f"Tamanho Encriptado: {len(final_ciphertext):,} bytes")
-        print(f"Tempo Encriptação: {total_time_encrypt:.2f} ms")
-        print(f"Tempo Decriptação: {total_time_decrypt:.2f} ms")
-        print(f"Tempo Total: {total_time:.2f} ms")
-        print(f"Throughput: {throughput:.2f} MB/s")
-        print(f"Integridade: {' VÁLIDA' if is_valid else ' INVÁLIDA'}")
-        print("="*70 + "\n")
+        print(f"Tamanho Encriptado: {len(final_ciphertext):,} bytes\n")
 
-        if self.combination_history is not None:
-            self.combination_history.add_combination(level, method, algorithms)
+        print("--- Framework Overhead ---")
+        print(f"Tempo Seed Generation:         {self._fmt_ms(seed_generation_time_ms)}")
+        print(f"Tempo Seleção Dinâmica:        {self._fmt_ms(dynamic_selection_time_ms)}")
+        print(f"Tempo Atualização Histórico:   {self._fmt_ms(history_update_time_ms)}")
+        print(f"Overhead Framework:            {self._fmt_ms(framework_overhead_ms)}\n")
+
+        print("--- Crypto Pipeline ---")
+        print(f"Tempo Encriptação:             {self._fmt_ms(encryption_pipeline_time_ms)}")
+        print(f"Tempo Decriptação:             {self._fmt_ms(decryption_pipeline_time_ms)}")
+        print(f"Tempo Pipeline Criptográfica:  {self._fmt_ms(crypto_pipeline_time_ms)}\n")
+
+        print("--- Total ---")
+        print(f"Tempo Total:                   {self._fmt_ms(total_execution_time_ms)}")
+        print(f"Overhead Ratio:                {overhead_ratio_percent:8.2f} %")
+        print(f"Integridade:                   {'VÁLIDA' if is_valid else 'INVÁLIDA'}")
+        print("="*70 + "\n")
 
         return {
             'level': level,
             'method': method,
             'combination': combination['combination'],
             'algorithms': algorithms,
-            'time_encrypt_ms': total_time_encrypt,
-            'time_decrypt_ms': total_time_decrypt,
-            'total_time_ms': total_time,
+            'time_encrypt_ms': encryption_pipeline_time_ms,
+            'time_decrypt_ms': decryption_pipeline_time_ms,
+            'total_time_ms': total_time_ms,  
+            'old_crypto_total_time_ms': crypto_pipeline_time_ms, 
             'original_size': len(plaintext),
             'encrypted_size': len(final_ciphertext),
-            'throughput_mbps': throughput,
+            'seed_generation_time_ms': seed_generation_time_ms,
+            'dynamic_selection_time_ms': dynamic_selection_time_ms,
+            'history_update_time_ms': history_update_time_ms,
+            'framework_overhead_ms': framework_overhead_ms,
+            'crypto_pipeline_time_ms': crypto_pipeline_time_ms,
+            'total_execution_time_ms': total_execution_time_ms,
+            'overhead_ratio_percent': overhead_ratio_percent,
+            'crypto_throughput_mbps': crypto_throughput_mbps,
+            'effective_throughput_mbps': effective_throughput_mbps,
             'seed_hash': seed.hex()[:32],
             'timestamp': timestamp,
             'integrity_valid': is_valid,
@@ -794,9 +778,7 @@ class HybridProcessor:
         }
 
 
-# ============================================================================
 # 5. CLI
-# ============================================================================
 
 def print_header():
     print("\n" + "="*70)
